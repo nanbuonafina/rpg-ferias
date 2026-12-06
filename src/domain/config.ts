@@ -1,6 +1,8 @@
 // Classificação de trilhas → campanha, categoria e prioridade.
 // Decisões A10 (campanhas por trilha), A11 (categorias) e A13 (prioridades) do DISCOVERY.md.
-import type { CategoryDef, CategoryId, Priority, Settings, TrackKey, XpRules } from './types';
+import type { CampaignDef, CategoryDef, CategoryId, Plan, Priority, Settings, TrackKey, Week, XpRules } from './types';
+
+export type { CampaignDef } from './types';
 
 export interface TrackDef {
   key: TrackKey;
@@ -35,16 +37,12 @@ export const TRACKS: TrackDef[] = [
   { key: 'revisao', label: 'Revisão semanal', aliases: ['revisao semanal', 'revisao'], campaignId: 'rotina', category: 'organizacao', priority: 2, optional: false },
   { key: 'buffer', label: 'Buffer', aliases: ['buffer'], campaignId: 'rotina', category: 'organizacao', priority: 3, optional: true },
   { key: 'carnaval', label: 'Carnaval', aliases: ['carnaval'], campaignId: 'rotina', category: 'lazer', priority: 3, optional: true },
+  // Roteiros de prova: a campanha é criada pelo próprio documento (ex.: 'prova-aoc').
+  { key: 'prova', label: 'Prova', aliases: ['prova', 'avaliacao'], campaignId: 'outros', category: 'estudos', priority: 1, optional: false },
+  // Observações dentro de uma semana ('**Festas:** …'): viram notas, como o Carnaval, não missões.
+  { key: 'nota', label: 'Observação', aliases: ['festas', 'feriado', 'feriados', 'observacao', 'obs', 'nota'], campaignId: 'rotina', category: 'lazer', priority: 3, optional: true },
   { key: 'livre', label: 'Noite livre', aliases: ['noite livre', 'livre'], campaignId: 'rotina', category: 'lazer', priority: 3, optional: true },
 ];
-
-export interface CampaignDef {
-  id: string;
-  name: string;
-  /** Objetivo final, extraído do plano geral (plano de férias.md) ou das regras do cronograma. */
-  goal: string;
-  hidden?: boolean;
-}
 
 export const CAMPAIGNS: CampaignDef[] = [
   { id: 'ia-ml', name: 'IA & Machine Learning', goal: 'Seguir na área de IA/ML fazendo projetos práticos, como base para a pós-graduação.' },
@@ -135,7 +133,7 @@ export function mentionedTracks(text: string, exclude: TrackKey): TrackKey[] {
   const norm = ` ${normalize(text)} `;
   const out: TrackKey[] = [];
   for (const def of TRACKS) {
-    if (def.key === exclude || def.key === 'livre') continue;
+    if (def.key === exclude || def.key === 'livre' || def.key === 'prova' || def.key === 'nota') continue;
     if (def.aliases.some((a) => a.length >= 3 && new RegExp(`[^a-z0-9]${escapeRe(a)}[^a-z0-9]`).test(norm))) {
       out.push(def.key);
     }
@@ -152,4 +150,27 @@ export function campaignFor(trackKey: TrackKey, text: string): string {
 
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+}
+
+/** Campanhas fixas + as criadas pelos documentos importados (estas primeiro: são as mais próximas). */
+export function campaignsOf(plan: Plan | undefined): CampaignDef[] {
+  return [...(plan?.campaigns ?? []), ...CAMPAIGNS];
+}
+
+export function campaignName(plan: Plan | undefined, id: string): string {
+  return campaignsOf(plan).find((c) => c.id === id)?.name ?? id;
+}
+
+/** Rótulo curto de uma semana (S1, P1, AOC). */
+export function weekShort(plan: Plan, number: number): string {
+  return plan.weeks.find((w) => w.number === number)?.short ?? `S${number}`;
+}
+
+/**
+ * Completa planos gravados por versões anteriores (sem campanhas dinâmicas, referências e tipo de semana).
+ * Idempotente: um plano atual volta igual.
+ */
+export function normalizePlan(plan: Plan): Plan {
+  const weeks: Week[] = plan.weeks.map((w) => ({ ...w, kind: w.kind ?? 'week', short: w.short ?? `S${w.number}` }));
+  return { ...plan, weeks, campaigns: plan.campaigns ?? [], references: plan.references ?? [] };
 }

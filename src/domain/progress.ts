@@ -1,7 +1,7 @@
 // Progresso e status derivados do estado atual. Ver IMPLEMENTATION_PLAN.md §5.
 // Nada aqui é gravado: tudo é recalculado a partir do plano + progresso, então regras novas valem na hora.
 import { daysBetween, inRange } from './calendar';
-import { CAMPAIGNS } from './config';
+import { campaignsOf } from './config';
 import { dailyQuestsBetween, vacationRange, type DailyQuest } from './daily';
 import type { CategoryId, GenericQuest, ISODate, Plan, Progress, Settings, WeeklyQuest } from './types';
 
@@ -40,7 +40,8 @@ export function sessionsByQuest(ctx: Ctx): Map<string, number> {
 export function questView(quest: WeeklyQuest, ctx: Ctx, sessions: Map<string, number>): QuestView {
   const p = ctx.progress[quest.key];
   const week = ctx.plan.weeks.find((w) => w.number === quest.week);
-  const deadline = week?.end ?? ctx.today;
+  // Missão datada (dia de um roteiro) vence no próprio dia; as demais, no fim da semana.
+  const deadline = quest.date ?? week?.end ?? ctx.today;
   const subtasks = p?.subtasks ?? [];
   const subDone = subtasks.filter((s) => s.done).length;
   const sessionsDone = sessions.get(quest.key) ?? 0;
@@ -145,7 +146,7 @@ export function currentWeekNumber(plan: Plan, date: ISODate): number | undefined
 }
 
 export const visibleCampaigns = (plan: Plan) =>
-  CAMPAIGNS.filter((c) => !c.hidden && (c.id !== 'outros' || plan.weeklyQuests.some((q) => q.campaignId === 'outros')));
+  campaignsOf(plan).filter((c) => !c.hidden && (c.id !== 'outros' || plan.weeklyQuests.some((q) => q.campaignId === 'outros')));
 
 export const STATUS_LABEL: Record<DerivedStatus, string> = {
   not_started: 'Não iniciada',

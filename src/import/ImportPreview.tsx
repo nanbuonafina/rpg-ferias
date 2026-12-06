@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { formatShort, WEEKDAY_SHORT } from '../domain/calendar';
-import { CAMPAIGNS, normalize, trackDef } from '../domain/config';
+import { campaignName, normalize, trackDef } from '../domain/config';
 import type { ISODate, Plan, ScheduleSlot, WeeklyQuest } from '../domain/types';
 import { useApp } from '../state/AppState';
 import { diffPlans } from './merge';
@@ -18,8 +18,6 @@ interface Props {
   onBack(): void;
   onConfirm(decision: PreviewDecision): void;
 }
-
-const campaignName = (id: string) => CAMPAIGNS.find((c) => c.id === id)?.name ?? id;
 
 export function ImportPreview({ plan, folder, busy, error, onBack, onConfirm }: Props) {
   const { state } = useApp();
@@ -63,10 +61,11 @@ export function ImportPreview({ plan, folder, busy, error, onBack, onConfirm }: 
 
       <div className="chips">
         <span className="chip">{plan.docs.length} documentos</span>
-        <span className="chip">{plan.weeks.length} semanas</span>
+        <span className="chip">{plan.weeks.length} períodos (semanas, prólogo, preparação)</span>
         <span className="chip">{plan.weeklyQuests.length} missões semanais</span>
         <span className="chip">{sessions.filter((s) => s.kind === 'session').length} sessões na grade</span>
         <span className="chip">{plan.notes.length} observações</span>
+        {plan.references.length > 0 && <span className="chip">{plan.references.length} trechos de apoio e gabarito</span>}
         {plan.genericQuests.length > 0 && <span className="chip">{plan.genericQuests.length} tarefas avulsas</span>}
         {plan.warnings.length > 0 && <span className="chip warn">{plan.warnings.length} avisos</span>}
       </div>
@@ -122,7 +121,9 @@ export function ImportPreview({ plan, folder, busy, error, onBack, onConfirm }: 
         )}
         {plan.events.map((e) => (
           <p key={e.key} className="muted">
-            Evento: {e.title} {e.approximate ? '(aproximado) ' : ''}de {formatShort(e.start)} a {formatShort(e.end)}
+            Evento: {e.title} {e.approximate ? '(aproximado) ' : ''}
+            {e.start === e.end ? `em ${formatShort(e.start)}` : `de ${formatShort(e.start)} a ${formatShort(e.end)}`}
+            {e.kind === 'exam' ? ' · dia de descanso: as sessões da grade viram bônus' : ''}
           </p>
         ))}
       </Section>
@@ -137,7 +138,7 @@ export function ImportPreview({ plan, folder, busy, error, onBack, onConfirm }: 
             {plan.weeklyQuests
               .filter((q) => q.week === w.number)
               .map((q) => (
-                <QuestPreview key={q.key} quest={q} byKey={byKey} accepted={accepted[q.key]} onToggle={toggle} />
+                <QuestPreview key={q.key} quest={q} campaign={campaignName(plan, q.campaignId)} byKey={byKey} accepted={accepted[q.key]} onToggle={toggle} />
               ))}
             {plan.notes
               .filter((n) => n.week === w.number)
@@ -183,6 +184,7 @@ export function ImportPreview({ plan, folder, busy, error, onBack, onConfirm }: 
               .filter((n) => n.week === undefined)
               .map((n) => (
                 <li key={n.key}>
+                  {n.date && <span className="pixel event-date">{formatShort(n.date)} </span>}
                   {n.title && <strong>{n.title}: </strong>}
                   {n.text}
                   <span className="source"> {n.source.file}:{n.source.line}</span>
@@ -236,11 +238,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function QuestPreview({
   quest: q,
+  campaign,
   byKey,
   accepted,
   onToggle,
 }: {
   quest: WeeklyQuest;
+  campaign: string;
   byKey: Map<string, WeeklyQuest>;
   accepted?: Set<string>;
   onToggle(key: string, text: string): void;
@@ -251,7 +255,8 @@ function QuestPreview({
         <span className={`track track-${q.trackKey}`}>{q.trackLabel || trackDef(q.trackKey).label}</span>
         <strong>{q.title}</strong>
         <span className="muted small">
-          {campaignName(q.campaignId)} · P{q.priority}
+          {q.date ? `${formatShort(q.date)} · ` : ''}
+          {campaign} · P{q.priority}
           {q.optional ? ' · bônus' : ''}
         </span>
       </div>
@@ -260,6 +265,19 @@ function QuestPreview({
         <p>
           <strong>Entregável:</strong> {q.deliverable}
         </p>
+      )}
+      {q.criterion && (
+        <p>
+          <strong>Dia concluído quando:</strong> {q.criterion}
+        </p>
+      )}
+      {q.fields?.map((f, i) => (
+        <p key={i} className="small">
+          <strong>{f.label}:</strong> {f.text}
+        </p>
+      ))}
+      {(q.answerKeys?.length ?? 0) > 0 && (
+        <p className="muted small">{q.answerKeys!.length} trecho(s) de gabarito ligados (ficam fechados até você abrir).</p>
       )}
       {q.silver && (
         <p>

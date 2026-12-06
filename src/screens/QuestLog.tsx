@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CAMPAIGNS, normalize } from '../domain/config';
+import { campaignsOf, normalize } from '../domain/config';
 import { genericDone, STATUS_LABEL, type DerivedStatus } from '../domain/progress';
 import { useApp } from '../state/AppState';
 import { useNav } from '../state/nav';
@@ -38,7 +38,7 @@ export function QuestLog({ game }: { game: Game }) {
   }, [game.views, week, campaign, status, category, query]);
 
   const weeks = [...new Set(filtered.map((v) => v.quest.week))].sort((a, b) => a - b);
-  const usedCampaigns = CAMPAIGNS.filter((c) => game.views.some((v) => v.quest.campaignId === c.id));
+  const usedCampaigns = campaignsOf(plan).filter((c) => game.views.some((v) => v.quest.campaignId === c.id));
 
   return (
     <>
@@ -52,7 +52,7 @@ export function QuestLog({ game }: { game: Game }) {
       <Panel>
         <div className="filters">
           <label className="field">
-            <span>Semana</span>
+            <span>Período</span>
             <select className="input" value={week} onChange={(e) => setWeek(e.target.value)}>
               <option value="all">Todas</option>
               {plan.weeks.map((w) => (

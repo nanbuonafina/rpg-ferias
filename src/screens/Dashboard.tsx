@@ -1,4 +1,5 @@
 import { addDays, daysBetween, formatShort, weekdayOf } from '../domain/calendar';
+import { weekShort } from '../domain/config';
 import { dailyQuestsFor } from '../domain/daily';
 import { currentWeekNumber, dayProgress, weekSummary } from '../domain/progress';
 import type { ISODate } from '../domain/types';
@@ -22,8 +23,10 @@ export function Dashboard({ game }: { game: Game }) {
   const { state } = useApp();
   const { go } = useNav();
   const plan = state.plan!;
-  const { overall, today, range } = game;
+  const { overall, today, range, todayDated } = game;
   const beforeStart = today < range.start;
+  // Antes das férias, o painel do dia mostra o roteiro de hoje (se houver) ou o primeiro dia da grade.
+  const showDated = todayDated.length > 0;
 
   const weekNo = currentWeekNumber(plan, today) ?? plan.weeks.find((w) => w.start > today)?.number;
   const week = plan.weeks.find((w) => w.number === weekNo);
@@ -38,13 +41,16 @@ export function Dashboard({ game }: { game: Game }) {
 
       {beforeStart && (
         <p className="banner">
-          <strong className="pixel">Faltam {daysBetween(today, range.start)} dias</strong> para a jornada começar (
-          {formatShort(range.start)}). Você já pode explorar o mapa e as missões.
+          <strong className="pixel">Faltam {daysBetween(today, range.start)} dias</strong> para as férias começarem (
+          {formatShort(range.start)}).{' '}
+          {showDated
+            ? `Hoje é ${todayDated.map((v) => v.quest.title.split(' · ')[0]).join(', ')} de ${plan.weeks.find((w) => w.number === todayDated[0]!.quest.week)?.title ?? 'preparação'}.`
+            : 'Você já pode explorar o mapa e as missões.'}
         </p>
       )}
 
       <div className="grid-2">
-        <Panel title="Progresso das férias" icon="compass">
+        <Panel title="Progresso do plano" icon="compass">
           <Bar value={overall.fraction} size="lg" marker={game.pace.expected} label={<Pct value={overall.fraction} />} />
           <p className="small muted">{PACE_TEXT[game.pace.label]}. Missões bônus (P3) não entram nesta conta.</p>
           <div className="grid-2 stats">
@@ -56,15 +62,22 @@ export function Dashboard({ game }: { game: Game }) {
         </Panel>
 
         <Panel
-          title={beforeStart ? `Primeiro dia (${formatShort(range.start)})` : 'Hoje'}
+          title={beforeStart && !showDated ? `Primeiro dia (${formatShort(range.start)})` : 'Hoje'}
           icon="sun"
           actions={
-            <button className="btn sm" onClick={() => go('daily', beforeStart ? { date: range.start } : {})}>
+            <button className="btn sm" onClick={() => go('daily', beforeStart && !showDated ? { date: range.start } : {})}>
               Abrir Daily Quests
             </button>
           }
         >
-          <TodaySummary game={game} date={beforeStart ? range.start : today} />
+          {showDated && (
+            <div className="stack">
+              {todayDated.map((v) => (
+                <QuestCard key={v.quest.key} view={v} compact />
+              ))}
+            </div>
+          )}
+          {(!beforeStart || !showDated) && <TodaySummary game={game} date={beforeStart ? range.start : today} />}
         </Panel>
       </div>
 
@@ -97,13 +110,13 @@ export function Dashboard({ game }: { game: Game }) {
             <UpcomingEvents game={game} />
           </Panel>
           {late.length > 0 && (
-            <Panel title="Pendências de semanas anteriores" icon="scroll">
+            <Panel title="Pendências anteriores" icon="scroll">
               <p className="small muted">Sem pressa e sem perda de XP: retome quando fizer sentido.</p>
               <ul className="link-list">
                 {late.map((v) => (
                   <li key={v.quest.key}>
                     <button className="linkish" onClick={() => go('quests', { questKey: v.quest.key })}>
-                      S{v.quest.week} · {v.quest.trackLabel}: {v.quest.title}
+                      {weekShort(plan, v.quest.week)} · {v.quest.trackLabel}: {v.quest.title}
                     </button>
                   </li>
                 ))}
@@ -140,10 +153,14 @@ function UpcomingEvents({ game }: { game: Game }) {
   const items: { date: ISODate; label: string }[] = [];
   if (range.start >= today) items.push({ date: range.start, label: 'Início das férias e da rotina diária' });
   for (const w of plan.weeks) {
-    if (w.start >= today) items.push({ date: w.start, label: `Começa a ${w.title}${w.note ? ` (${w.note})` : ''}` });
-    else if (w.end >= today) items.push({ date: w.end, label: `Prazo das metas da ${w.title}` });
+    if (w.start >= today) items.push({ date: w.start, label: `Começa: ${w.title}${w.note ? ` (${w.note})` : ''}` });
+    else if (w.end >= today) items.push({ date: w.end, label: `Prazo das metas: ${w.title}` });
   }
-  for (const e of plan.events) if (e.end >= today) items.push({ date: e.start, label: `${e.title}${e.approximate ? ' (aprox.)' : ''} até ${formatShort(e.end)}` });
+  for (const e of plan.events) {
+    if (e.end < today) continue;
+    const when = e.start === e.end ? '' : ` até ${formatShort(e.end)}`;
+    items.push({ date: e.start, label: `${e.title}${e.approximate ? ' (aprox.)' : ''}${when}${e.kind === 'exam' ? ' · dia de descanso' : ''}` });
+  }
   if (range.end >= today) items.push({ date: range.end, label: 'Fim do período planejado' });
   // Revisão semanal, se existir na grade (ex.: domingo 19:30).
   const review = plan.slots.find((s) => s.trackKey === 'revisao');

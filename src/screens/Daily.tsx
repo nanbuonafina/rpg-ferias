@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { addDays, formatLong, formatShort } from '../domain/calendar';
-import { dailyQuestsFor, weekFor, type DailyQuest } from '../domain/daily';
+import { addDays, formatLong, formatShort, inRange } from '../domain/calendar';
+import { dailyQuestsFor, datedQuestsFor, restReason, weekFor, type DailyQuest } from '../domain/daily';
 import { dayProgress } from '../domain/progress';
 import { sessionXp } from '../domain/xp';
 import { useApp } from '../state/AppState';
@@ -14,18 +14,27 @@ export function Daily({ game }: { game: Game }) {
   const { state } = useApp();
   const { focus } = useNav();
   const plan = state.plan!;
-  const { range, today } = game;
-  const [date, setDate] = useState(focus.date ?? (today < range.start ? range.start : today));
+  const { range, planRange, today } = game;
+  const [date, setDate] = useState(focus.date ?? (today < planRange.start ? planRange.start : today));
 
   const quests = dailyQuestsFor(date, plan, state.settings);
   const day = dayProgress(quests, state.progress);
   const week = weekFor(plan, date);
-  const outside = date < range.start || date > range.end;
-  const region = week ? week.title : date < (plan.weeks[0]?.start ?? '') ? 'Prólogo' : 'Terras inexploradas';
+  const inVacation = inRange(date, range.start, range.end);
+  const outside = !inRange(date, planRange.start, planRange.end);
+  const region = game.regions.find((r) => inRange(date, r.start, r.end))?.title ?? 'Fora do mapa';
+  const rest = restReason(plan, state.settings, date);
+  // Roteiro por dia (ex.: Dia 1 da preparação para a prova) e avisos com data (ex.: dicas do dia da prova).
+  const dated = datedQuestsFor(plan, date).map((q) => game.byKey.get(q.key)!).filter(Boolean);
+  const dayNotes = plan.notes.filter((n) => n.date === date);
 
-  // Regras do cronograma ligadas às trilhas de hoje (ex.: método do Tailandês), sem as de semana.
-  const tracks = new Set(quests.map((q) => q.slot.trackKey));
-  const tips = plan.notes.filter((n) => n.week === undefined && (n.trackKey === 'geral' || tracks.has(n.trackKey)));
+  // Regras do plano ligadas às trilhas de hoje (ex.: método do Tailandês). Ficam de fora as observações de
+  // semana, as datadas e as de documentos à parte; as gerais só valem se vierem da grade (cronograma).
+  const tracks = new Set([...quests.map((q) => q.slot.trackKey), ...dated.map((v) => v.quest.trackKey)]);
+  const fromSchedule = (file: string) => plan.docs.some((d) => d.name === file && d.kinds.includes('schedule'));
+  const tips = plan.notes.filter(
+    (n) => n.week === undefined && n.date === undefined && (n.trackKey === 'geral' ? fromSchedule(n.source.file) : tracks.has(n.trackKey)),
+  );
   const linked = [...new Map(quests.flatMap((q) => [q.weeklyQuest, ...q.related]).filter((q) => !!q).map((q) => [q!.key, q!])).values()];
 
   return (
@@ -55,16 +64,42 @@ export function Daily({ game }: { game: Game }) {
         )}
       </div>
 
+      {(dated.length > 0 || dayNotes.length > 0) && (
+        <Panel title={dated.length ? `Roteiro do dia · ${week?.title ?? ''}` : 'Para hoje'} icon="scroll" className="dated-panel">
+          {dayNotes.length > 0 && (
+            <ul className="day-notes">
+              {dayNotes.map((n) => (
+                <li key={n.key}>
+                  {n.title && <strong>{n.title}: </strong>}
+                  {n.text}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="stack">
+            {dated.map((v) => (
+              <QuestCard key={v.quest.key} view={v} defaultOpen />
+            ))}
+          </div>
+        </Panel>
+      )}
+
       {outside ? (
         <Panel>
           <Empty icon="moon">
-            Fora do período das férias ({formatShort(range.start)} a {formatShort(range.end)}).
+            Fora do período planejado ({formatShort(planRange.start)} a {formatShort(planRange.end)}).
           </Empty>
         </Panel>
+      ) : !inVacation ? (
+        dated.length === 0 && (
+          <Panel>
+            <Empty icon="moon">Antes das férias: a grade diária começa em {formatShort(range.start)}.</Empty>
+          </Panel>
+        )
       ) : (
         <div className="daily-layout">
           <Panel title="Missões do dia" icon="sun">
-            {quests.some((q) => q.restDay) && <p className="banner">Dia de descanso de Carnaval: tudo hoje é bônus.</p>}
+            {rest && <p className="banner">Dia de descanso ({rest}): tudo hoje é bônus.</p>}
             <Bar value={day.fraction} size="lg" label={`${day.requiredDone}/${day.required} principais`} />
             {day.bonusDone > 0 && <p className="small muted">+ {day.bonusDone} bônus concluída(s)</p>}
             <ul className="daily-list">
@@ -97,7 +132,7 @@ export function Daily({ game }: { game: Game }) {
               </div>
             ) : (
               <Empty>
-                {week ? 'Nenhuma meta semanal ligada às sessões de hoje.' : 'Prólogo: sem metas semanais definidas. As sessões contam como prática livre.'}
+                {week ? 'Nenhuma meta semanal ligada às sessões de hoje.' : `${region}: sem metas semanais definidas. As sessões contam como prática livre.`}
               </Empty>
             )}
           </Panel>

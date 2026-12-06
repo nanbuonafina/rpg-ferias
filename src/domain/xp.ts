@@ -98,7 +98,7 @@ export const ATTRIBUTES: Omit<Attribute, 'xp' | 'level'>[] = [
   { id: 'linguas', name: 'Línguas', description: 'Inglês e Tailandês', tracks: ['ingles', 'tailandes'] },
   { id: 'criacao', name: 'Criação', description: 'Site & portfólio', tracks: ['site'] },
   { id: 'oficio', name: 'Ofício', description: 'Crochê, cerâmica, desenho, guitarra, leitura', tracks: ['p3', 'livro', 'guitarra'] },
-  { id: 'sabedoria', name: 'Sabedoria', description: 'Pós-graduação, revisões e organização', tracks: ['pos', 'revisao', 'buffer'] },
+  { id: 'sabedoria', name: 'Sabedoria', description: 'Pós-graduação, provas, revisões e organização', tracks: ['pos', 'prova', 'revisao', 'buffer'] },
 ];
 
 export function attributes(report: XpReport): Attribute[] {

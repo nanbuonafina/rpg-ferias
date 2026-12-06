@@ -1,7 +1,7 @@
 // Cartão de missão semanal: resumo + detalhes expansíveis + ações (Ouro/Prata/desfazer, subtarefas).
 import { useState } from 'react';
-import { formatShort } from '../domain/calendar';
-import { CAMPAIGNS } from '../domain/config';
+import { formatLong, formatShort } from '../domain/calendar';
+import { campaignsOf, weekShort } from '../domain/config';
 import type { QuestView } from '../domain/progress';
 import { questXp } from '../domain/xp';
 import { useApp } from '../state/AppState';
@@ -23,8 +23,11 @@ export function QuestCard({ view, defaultOpen = false, compact = false }: Props)
   const { quest: q, status, fraction, progress, deadline, sessionsDone } = view;
   const rules = state.settings.xp;
   const done = status === 'done';
-  const campaign = CAMPAIGNS.find((c) => c.id === q.campaignId);
+  const plan = state.plan!;
+  const campaign = campaignsOf(plan).find((c) => c.id === q.campaignId);
+  const week = plan.weeks.find((w) => w.number === q.week);
   const subtasks = progress?.subtasks ?? [];
+  const answers = (q.answerKeys ?? []).map((k) => plan.references.find((r) => r.key === k)).filter((r) => !!r);
 
   return (
     <article className={`quest-card ${status} ${q.optional ? 'optional' : ''}`}>
@@ -40,10 +43,14 @@ export function QuestCard({ view, defaultOpen = false, compact = false }: Props)
       </div>
 
       <div className="quest-meta">
-        {!compact && (
-          <span>
-            Semana {q.week} · até {formatShort(deadline)}
-          </span>
+        {q.date ? (
+          <span>{compact ? formatShort(q.date) : `${week?.title ?? weekShort(plan, q.week)} · ${formatLong(q.date)}`}</span>
+        ) : (
+          !compact && (
+            <span>
+              {week?.title ?? weekShort(plan, q.week)} · até {formatShort(deadline)}
+            </span>
+          )
         )}
         {campaign && <span>{campaign.name}</span>}
         <span>P{q.priority}{q.optional ? ' · bônus' : ''}</span>
@@ -63,11 +70,26 @@ export function QuestCard({ view, defaultOpen = false, compact = false }: Props)
 
       {open && (
         <div className="quest-body">
-          <p>{q.description}</p>
+          <p>
+            {q.date && <span className="field-label">Meta</span>}
+            {q.description}
+          </p>
+          {q.fields?.map((f, i) => (
+            <div key={i} className="quest-field">
+              <span className="field-label">{f.label}</span>
+              <span className="field-text">{f.text}</span>
+            </div>
+          ))}
           {q.deliverable && (
             <p>
-              <span className="field-label">Entregável</span>
+              <span className="field-label">{q.date ? 'Entrega' : 'Entregável'}</span>
               {q.deliverable}
+            </p>
+          )}
+          {q.criterion && (
+            <p>
+              <span className="field-label">Dia concluído quando</span>
+              {q.criterion}
             </p>
           )}
           {q.silver && (
@@ -96,12 +118,26 @@ export function QuestCard({ view, defaultOpen = false, compact = false }: Props)
                 return (
                   <span key={k}>
                     {i > 0 && ', '}
-                    {dep ? `${dep.quest.title} (S${dep.quest.week}${dep.status === 'done' ? ', ok' : ''})` : k}
+                    {dep ? `${dep.quest.title} (${weekShort(plan, dep.quest.week)}${dep.status === 'done' ? ', ok' : ''})` : k}
                   </span>
                 );
               })}
               <span className="muted"> · sugerido</span>
             </p>
+          )}
+          {answers.length > 0 && (
+            // Gabarito lacrado: nunca aparece como dica; só abre por escolha, depois de resolver.
+            <details className="more answer-key">
+              <summary>
+                <Icon name="lock" size={10} /> Gabarito: abrir só depois de resolver ({answers.length})
+              </summary>
+              {answers.map((r) => (
+                <div key={r.key}>
+                  <span className="field-label">{r.title}</span>
+                  <div className="raw">{r.text}</div>
+                </div>
+              ))}
+            </details>
           )}
           <details className="more">
             <summary>Texto original</summary>

@@ -32,7 +32,8 @@ export function recognizeSchedule(file: string, blocks: Block[]): ScheduleResult
     if (block.type !== 'table') continue;
     const header = block.header.map((h) => normalize(stripInline(h)));
     const dayRows = block.rows.filter((r) => weekdayFromLabel(r.cells[0] ?? '') !== undefined);
-    if (header[0] !== 'dia' && dayRows.length < 5) continue;
+    // A grade tem linhas Seg..Dom. Uma tabela com coluna "Dia" numerada (ex.: painel de acompanhamento) não é grade.
+    if (dayRows.length < 5) continue;
     result.found = true;
 
     const blockCols = header.map((h, i) => ({ h, i })).filter(({ h, i }) => i > 0 && h !== 'total');

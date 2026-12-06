@@ -3,10 +3,11 @@ import { classifyTrack, normalize } from '../domain/config';
 import { hashText } from '../domain/hash';
 import type { DocKind, ISODate, Plan, ScheduleSlot, SourceDoc, WeeklyQuest } from '../domain/types';
 import { tokenize, type Block } from './blocks';
+import { recognizeDayPlan } from './recognize/dayplan';
 import { recognizeNotes } from './recognize/notes';
 import { recognizeGeneric, recognizeOverview } from './recognize/overview';
 import { recognizeSchedule } from './recognize/schedule';
-import { recognizeWeeks } from './recognize/weeks';
+import { recognizeWeeks, weekHeading } from './recognize/weeks';
 
 export interface InputFile {
   path: string;
@@ -31,6 +32,8 @@ export function parseDocuments(files: InputFile[], opts: ParseOptions): Plan {
     slots: [],
     notes: [],
     genericQuests: [],
+    campaigns: [],
+    references: [],
     declaredFrequencies: {},
     warnings: [],
     orphans: [],
@@ -45,6 +48,21 @@ export function parseDocuments(files: InputFile[], opts: ParseOptions): Plan {
     const blocks = tokenize(file.text);
     const kinds: DocKind[] = [];
     const doc: SourceDoc = { path: file.path, name, hash: hashText(file.text), size: file.text.length, kinds };
+
+    // Roteiro por dia (preparação de prova): documento à parte, com seu próprio modelo.
+    const dayplan = recognizeDayPlan(name, blocks, file.text, opts.anchor);
+    plan.warnings.push(...dayplan.warnings);
+    if (dayplan.found) {
+      kinds.push('dayplan');
+      if (dayplan.week) plan.weeks.push(dayplan.week);
+      if (dayplan.campaign && dayplan.quests.length) plan.campaigns.push(dayplan.campaign);
+      plan.weeklyQuests.push(...dayplan.quests);
+      plan.notes.push(...dayplan.notes);
+      plan.events.push(...dayplan.events);
+      plan.references.push(...dayplan.references);
+      plan.docs.push(doc);
+      continue;
+    }
 
     const weeks = recognizeWeeks(name, blocks, opts.anchor);
     if (weeks.weeks.length) {
@@ -87,20 +105,31 @@ export function parseDocuments(files: InputFile[], opts: ParseOptions): Plan {
     plan.docs.push(doc);
   }
 
-  // O primeiro documento de texto corrido vira o plano geral; os demais viram observações.
-  overviewCandidates.forEach(({ file, blocks, doc }, index) => {
+  // Plano geral: o documento de texto corrido que mais aponta para os outros (links [[…]]), de preferência
+  // na raiz da pasta. Antes era o primeiro em ordem alfabética, e "dev/git passo a passo.md" tomava o lugar.
+  // Os demais viram observações de documento ('doc'), que não aparecem como regras do dia.
+  const docNames = new Set(plan.docs.map((d) => normalize(d.name.replace(/\.md$/i, ''))));
+  const ranked = overviewCandidates
+    .map((c) => {
+      const ov = recognizeOverview(c.doc.name, c.blocks, c.file.text, opts.today);
+      const links = ov.links.filter((l) => docNames.has(normalize(l))).length;
+      const root = /[\\/]/.test(c.file.path) ? 0 : 5;
+      return { ...c, ov, score: links * 10 + root };
+    })
+    .sort((a, b) => b.score - a.score || b.file.text.length - a.file.text.length);
+  ranked.forEach(({ doc, ov }, index) => {
     doc.kinds.push('overview');
-    const ov = recognizeOverview(doc.name, blocks, file.text, opts.today);
     if (index === 0) {
       plan.overview = ov;
     } else {
       ov.paragraphs.forEach((text, i) => {
-        plan.notes.push({ key: `note:${doc.name}:ov${i}`, trackKey: 'geral', title: doc.name, text, source: { file: doc.name, line: 1 } });
+        plan.notes.push({ key: `note:${doc.name}:ov${i}`, trackKey: 'doc', title: doc.name, text, source: { file: doc.name, line: 1 } });
       });
     }
   });
 
   dedupeWeeks(plan);
+  renumberSpecialWeeks(plan);
   linkProjects(plan.weeklyQuests);
   inferDependencies(plan.weeklyQuests);
   validateFrequencies(plan.slots, plan.declaredFrequencies, frequenciesFile, plan.warnings);
@@ -121,7 +150,7 @@ function linesInsideWeekSections(blocks: Block[]): Set<number> {
   let level: number | undefined;
   for (const b of blocks) {
     if (b.type === 'heading') {
-      if (/\bsemana\s*\d+/i.test(b.text)) level = b.level;
+      if (weekHeading(b.text)) level = b.level;
       else if (level !== undefined && b.level <= level) level = undefined;
       continue;
     }
@@ -137,7 +166,7 @@ function dedupeWeeks(plan: Plan) {
   const seen = new Set<number>();
   plan.weeks = plan.weeks.filter((w) => {
     if (seen.has(w.number)) {
-      plan.warnings.push(`${w.source.file}:${w.source.line} — Semana ${w.number} aparece mais de uma vez; mantida a primeira.`);
+      plan.warnings.push(`${w.source.file}:${w.source.line} — ${w.title} aparece mais de uma vez; mantida a primeira.`);
       return false;
     }
     seen.add(w.number);
@@ -146,8 +175,25 @@ function dedupeWeeks(plan: Plan) {
   for (let i = 1; i < plan.weeks.length; i++) {
     const prev = plan.weeks[i - 1]!;
     const cur = plan.weeks[i]!;
-    if (cur.start <= prev.end) plan.warnings.push(`Semana ${cur.number} começa antes do fim da Semana ${prev.number}.`);
+    if (cur.start <= prev.end) plan.warnings.push(`${cur.title} começa antes do fim de ${prev.title}.`);
   }
+}
+
+/**
+ * Semanas especiais (preparação de prova, Prólogo N) recebem números antes da primeira Semana, em ordem de
+ * data: com Semanas 1…6, ficam AOC = -3, P1 = -2, P2 = -1, P3 = 0. As chaves das missões não mudam (wq:p1:…).
+ */
+function renumberSpecialWeeks(plan: Plan) {
+  const regular = plan.weeks.filter((w) => w.kind === 'week');
+  const special = plan.weeks.filter((w) => w.kind !== 'week').sort((a, b) => a.start.localeCompare(b.start));
+  if (!special.length) return;
+  const first = regular.length ? Math.min(...regular.map((w) => w.number)) : 1;
+  const map = new Map<number, number>();
+  special.forEach((w, i) => map.set(w.number, first - special.length + i));
+  for (const w of special) w.number = map.get(w.number)!;
+  for (const q of plan.weeklyQuests) q.week = map.get(q.week) ?? q.week;
+  for (const n of plan.notes) if (n.week !== undefined) n.week = map.get(n.week) ?? n.week;
+  plan.weeks.sort((a, b) => a.start.localeCompare(b.start) || a.number - b.number);
 }
 
 /** Missões sem projeto que citam um projeto conhecido da mesma trilha passam a fazer parte dele. */
@@ -199,7 +245,8 @@ function inferDependencies(quests: WeeklyQuest[]) {
   const codes = (q: WeeklyQuest) => new Set([...q.raw.matchAll(/`([^`]+)`/g)].map((m) => m[1]!));
   for (const q of quests) {
     const mine = codes(q);
-    if (!mine.size) continue;
+    // Roteiros por dia repetem instruções (`beq`, `lw`) de propósito: não é dependência.
+    if (!mine.size || q.date) continue;
     for (const other of quests) {
       if (other.week !== q.week || other.source.line >= q.source.line || other.source.file !== q.source.file) continue;
       if ([...codes(other)].some((c) => mine.has(c))) add(q, other);

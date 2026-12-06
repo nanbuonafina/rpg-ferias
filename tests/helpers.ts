@@ -10,7 +10,22 @@ export function loadFixtures(): InputFile[] {
     .map((f) => ({ path: f, text: readFileSync(join(FIXTURES, f), 'utf8') }));
 }
 
-export const OPTS = { today: '2026-12-06', anchor: '2026-12-15' };
+/** Fixtures + extras (roteiro da prova de AOC e Prólogo), como na pasta real. */
+export function loadAllFixtures(): InputFile[] {
+  const extra = join(FIXTURES, 'extra');
+  return [
+    ...loadFixtures(),
+    ...readdirSync(extra)
+      .filter((f) => f.endsWith('.md'))
+      .map((f) => ({ path: f, text: readFileSync(join(extra, f), 'utf8') })),
+  ];
+}
+
+export function fullPlan() {
+  return parseDocuments(loadAllFixtures(), OPTS);
+}
+
+export const OPTS ={ today: '2026-12-06', anchor: '2026-12-15' };
 
 export function realPlan() {
   return parseDocuments(loadFixtures(), OPTS);

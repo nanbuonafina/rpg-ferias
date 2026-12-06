@@ -17,7 +17,8 @@ export interface DailyQuest {
 
 export interface Region {
   key: string;
-  kind: 'prologue' | 'week' | 'unexplored';
+  /** prep = preparação de prova (antes das férias); prologue = Prólogo (com ou sem metas). */
+  kind: 'prep' | 'prologue' | 'week' | 'unexplored';
   title: string;
   start: ISODate;
   end: ISODate;
@@ -30,13 +31,35 @@ export function vacationRange(plan: Plan | undefined, settings: Settings): { sta
   return { start: settings.vacationStart, end: end >= settings.vacationStart ? end : settings.vacationStart };
 }
 
+/**
+ * Período do plano inteiro: começa na primeira semana com metas, mesmo antes das férias (ex.: preparação
+ * para a prova de 06 a 14/12). A grade diária continua valendo só dentro de `vacationRange`.
+ */
+export function planRange(plan: Plan | undefined, settings: Settings): { start: ISODate; end: ISODate } {
+  const vac = vacationRange(plan, settings);
+  const first = plan?.weeks[0]?.start;
+  return { start: first && first < vac.start ? first : vac.start, end: vac.end };
+}
+
 export function weekFor(plan: Plan, date: ISODate): Week | undefined {
   return plan.weeks.find((w) => inRange(date, w.start, w.end));
 }
 
+/** Missões datadas (roteiro por dia) de uma data. */
+export function datedQuestsFor(plan: Plan, date: ISODate): WeeklyQuest[] {
+  return plan.weeklyQuests.filter((q) => q.date === date);
+}
+
+/** O que faz do dia um descanso: dia de prova (sempre) e Carnaval (se ativado). */
+export function restReason(plan: Plan, settings: Settings, date: ISODate): string | undefined {
+  const exam = plan.events.find((e) => e.kind === 'exam' && inRange(date, e.start, e.end));
+  if (exam) return exam.title;
+  if (settings.carnivalOff && plan.events.some((e) => e.kind === 'carnival' && inRange(date, e.start, e.end))) return 'Carnaval';
+  return undefined;
+}
+
 export function isRestDay(plan: Plan, settings: Settings, date: ISODate): boolean {
-  if (!settings.carnivalOff) return false;
-  return plan.events.some((e) => e.kind === 'carnival' && inRange(date, e.start, e.end));
+  return restReason(plan, settings, date) !== undefined;
 }
 
 const PERIOD_TIME: Record<string, string> = { Manhã: '09:00', Manha: '09:00', Tarde: '14:00', Noite: '22:00' };
@@ -78,21 +101,35 @@ export function dailyQuestsBetween(from: ISODate, to: ISODate, plan: Plan, setti
   return out;
 }
 
-/** Regiões do mapa: Prólogo (antes da 1ª semana), semanas, Terras inexploradas (depois da última). */
-export function regions(plan: Plan, settings: Settings): Region[] {
-  const { start, end } = vacationRange(plan, settings);
-  const out: Region[] = [];
-  const first = plan.weeks[0];
-  const last = plan.weeks[plan.weeks.length - 1];
+export const regionKey = (w: Week) => `region:${w.short.toLowerCase()}`;
 
-  if (first && start < first.start) {
-    out.push({ key: 'region:prologo', kind: 'prologue', title: 'Prólogo', start, end: addDays(first.start, -1) });
-  }
+/**
+ * Regiões do mapa, em ordem de data: preparação de prova, Prólogo 1…N (ou um Prólogo único para o vão
+ * entre o início das férias e a 1ª semana), Semanas, e Terras inexploradas depois da última.
+ */
+export function regions(plan: Plan, settings: Settings): Region[] {
+  const vac = vacationRange(plan, settings);
+  const out: Region[] = [];
+  let cursor = vac.start;
+
   for (const w of plan.weeks) {
-    out.push({ key: `region:s${w.number}`, kind: 'week', title: w.title, start: w.start, end: w.end, week: w });
+    // Vão de férias sem semana planejada antes desta: vira Prólogo (antes da 1ª Semana) ou Interlúdio.
+    if (cursor < w.start) {
+      const seenWeek = out.some((r) => r.kind === 'week');
+      out.push({
+        key: seenWeek ? `region:vao:${cursor}` : 'region:prologo',
+        kind: 'prologue',
+        title: seenWeek ? 'Interlúdio' : 'Prólogo',
+        start: cursor,
+        end: addDays(w.start, -1),
+      });
+    }
+    const kind = w.kind === 'prep' ? 'prep' : w.kind === 'prologue' ? 'prologue' : 'week';
+    out.push({ key: regionKey(w), kind, title: w.title, start: w.start, end: w.end, week: w });
+    if (addDays(w.end, 1) > cursor) cursor = addDays(w.end, 1);
   }
-  if (last && end > last.end) {
-    out.push({ key: 'region:inexplorado', kind: 'unexplored', title: 'Terras inexploradas', start: addDays(last.end, 1), end });
+  if (cursor <= vac.end && plan.weeks.length) {
+    out.push({ key: 'region:inexplorado', kind: 'unexplored', title: 'Terras inexploradas', start: cursor, end: vac.end });
   }
   return out;
 }

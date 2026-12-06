@@ -1,5 +1,5 @@
 // Operações de alto nível do estado persistido.
-import { DEFAULT_SETTINGS } from '../domain/config';
+import { DEFAULT_SETTINGS, normalizePlan } from '../domain/config';
 import type { AppEvent, ExtraQuest, Plan, Progress, Settings } from '../domain/types';
 import { del, get, getAll, put, replaceAll } from './idb';
 
@@ -38,7 +38,7 @@ export class Repo {
     ]);
     const progress: Record<string, Progress> = {};
     for (const p of progressList) progress[p.key] = p;
-    return { settings: mergeSettings(settings), plan, progress, events, extras };
+    return { settings: mergeSettings(settings), plan: plan ? normalizePlan(plan) : undefined, progress, events, extras };
   }
 
   saveSettings(settings: Settings) {
@@ -94,7 +94,7 @@ export class Repo {
     const b = validateBackup(backup);
     const dirHandle = await this.loadDirHandle<unknown>();
     const kv: Record<string, unknown> = { settings: mergeSettings(b.settings) };
-    if (b.plan) kv.plan = b.plan;
+    if (b.plan) kv.plan = normalizePlan(b.plan);
     if (dirHandle) kv.dirHandle = dirHandle;
     await replaceAll(this.db, { kv, progress: b.progress, events: b.events, extras: b.extras });
   }
