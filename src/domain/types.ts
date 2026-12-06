@@ -15,7 +15,7 @@ export interface SourceRef {
 
 // ───────────────────────────── Plano ─────────────────────────────
 
-export type DocKind = 'overview' | 'schedule' | 'weeks' | 'generic';
+export type DocKind = 'overview' | 'schedule' | 'weeks' | 'generic' | 'dayplan';
 
 export interface SourceDoc {
   path: string;
@@ -25,8 +25,15 @@ export interface SourceDoc {
   kinds: DocKind[];
 }
 
+/** week = Semana N; prologue = Prólogo N (antes da Semana 1); prep = preparação de prova (roteiro por dia). */
+export type WeekKind = 'week' | 'prologue' | 'prep';
+
 export interface Week {
+  /** Ordem no mapa. Semanas normais mantêm o número do arquivo; as especiais ficam antes (0, -1, …). */
   number: number;
+  kind: WeekKind;
+  /** Rótulo curto: S1, P1, AOC. */
+  short: string;
   title: string;
   start: ISODate;
   end: ISODate;
@@ -36,7 +43,7 @@ export interface Week {
 
 export interface PlanEvent {
   key: string;
-  kind: 'carnival' | 'other';
+  kind: 'carnival' | 'exam' | 'other';
   title: string;
   start: ISODate;
   end: ISODate;
@@ -58,6 +65,14 @@ export interface WeeklyQuest {
   description: string;
   deliverable?: string;
   silver?: string;
+  /** Dia exato (roteiros por dia, ex.: preparação de prova). Sem data, o prazo é o fim da semana. */
+  date?: ISODate;
+  /** Critério de "dia concluído". */
+  criterion?: string;
+  /** Outros campos rotulados do texto original (Teoria, Provas…), na ordem do arquivo. */
+  fields?: { label: string; text: string }[];
+  /** Referências de conferência (gabarito) ligadas a esta missão: abertas só sob demanda. */
+  answerKeys?: string[];
   project?: { name: string; version?: number };
   suggestedSubtasks: string[];
   dependsOn: string[];
@@ -95,7 +110,32 @@ export interface PlanNote {
   group?: string;
   /** Semana à qual a observação pertence, quando veio do detalhamento semanal. */
   week?: number;
+  /** Dia ao qual a observação pertence (ex.: dicas do dia da prova). */
+  date?: ISODate;
   text: string;
+  source: SourceRef;
+}
+
+export interface CampaignDef {
+  id: string;
+  name: string;
+  /** Objetivo final, extraído do plano geral (plano de férias.md) ou das regras do cronograma. */
+  goal: string;
+  hidden?: boolean;
+}
+
+/** Material de apoio preservado na íntegra (Markdown original): gabaritos, tabelas, rotinas. */
+export interface PlanReference {
+  key: string;
+  title: string;
+  /** Seção de origem (ex.: 'Gabarito de conferência'). */
+  group: string;
+  kind: 'answer' | 'material';
+  /** Markdown original, linha a linha. */
+  text: string;
+  /** Marcadores normalizados para ligar às missões ('ap2', '2va', 'dia 1'). */
+  tags: string[];
+  campaignId?: string;
   source: SourceRef;
 }
 
@@ -131,6 +171,9 @@ export interface Plan {
   notes: PlanNote[];
   genericQuests: GenericQuest[];
   overview?: Overview;
+  /** Campanhas criadas por documentos (ex.: uma prova), além das fixas por trilha. */
+  campaigns: CampaignDef[];
+  references: PlanReference[];
   /** Frequências declaradas no documento ('Inglês' → '7x'). Usadas só para validação. */
   declaredFrequencies: Record<string, string>;
   warnings: string[];
