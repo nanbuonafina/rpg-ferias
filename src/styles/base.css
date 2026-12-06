@@ -1,13 +1,21 @@
-/* Estilos base provisórios da Fase 3. O design system pixel art chega na Fase 4. */
+/* Estilos base da Fase 3 (importação e visão provisória do dia).
+   O design system pixel art completo chega na Fase 4; estas variáveis já são a paleta dele. */
 :root {
   --bg: #1b1a2e;
+  --bg-2: #232140;
   --panel: #2b2945;
+  --panel-2: #353259;
+  --edge: #0f0e1c;
   --ink: #f2ead3;
   --muted: #a9a3c2;
   --accent: #f5b942;
   --ok: #6fcf7a;
   --warn: #f08a5d;
-  font-family: system-ui, 'Segoe UI', sans-serif;
+  --danger: #e05561;
+  --px: 4px;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
   color: var(--ink);
   background: var(--bg);
 }
@@ -21,8 +29,338 @@ body {
   min-height: 100vh;
 }
 
+h1,
+h2,
+h3,
+h4 {
+  margin: 0 0 8px;
+  line-height: 1.2;
+}
+
 .app-shell {
-  max-width: 1100px;
+  max-width: 1000px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 20px;
+}
+
+.app-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.app-title h1 {
+  color: var(--accent);
+  letter-spacing: 1px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.85em;
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* Painel com borda "em degrau" (pixel). */
+.panel {
+  background: var(--panel);
+  padding: 16px 18px;
+  border: var(--px) solid var(--edge);
+  box-shadow:
+    inset var(--px) var(--px) 0 var(--panel-2),
+    inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #1f1d36;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.btn {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel-2);
+  border: 3px solid var(--edge);
+  box-shadow: inset -3px -3px 0 #24223f;
+  padding: 7px 14px;
+  cursor: pointer;
+  display: inline-block;
+}
+
+.btn:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+.btn:active:not(:disabled) {
+  box-shadow: inset 3px 3px 0 #24223f;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn.primary {
+  background: var(--accent);
+  color: #2a1d05;
+  font-weight: 700;
+  box-shadow: inset -3px -3px 0 #b9852a;
+}
+
+.btn.ghost {
+  background: transparent;
+  box-shadow: none;
+  border-color: var(--panel-2);
+}
+
+.btn:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.source-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.dropzone {
+  border: 3px dashed var(--panel-2);
+  padding: 22px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.dropzone.over {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+
+.chip {
+  background: var(--bg-2);
+  border: 2px solid var(--edge);
+  padding: 1px 8px;
+  font-size: 0.85em;
+}
+
+.chip.warn {
+  color: var(--warn);
+}
+
+.section {
+  margin: 10px 0;
+  border-top: 2px solid var(--edge);
+  padding-top: 8px;
+}
+
+.section > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.warnings li {
+  color: var(--warn);
+}
+
+.week-block {
+  margin: 12px 0 18px;
+}
+
+.week-block h4 {
+  color: var(--ink);
+  border-bottom: 2px dotted var(--panel-2);
+  padding-bottom: 4px;
+}
+
+.quest-preview {
+  background: var(--bg-2);
+  border: 2px solid var(--edge);
+  padding: 10px 12px;
+  margin: 8px 0;
+  position: relative;
+}
+
+.quest-preview p {
+  margin: 4px 0;
+}
+
+.quest-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.track {
+  font-size: 0.75em;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border: 2px solid var(--edge);
+  background: var(--panel-2);
+}
+
+.track-ia { background: #4b3f8f; }
+.track-esp32 { background: #2f6b5a; }
+.track-tailandes { background: #8f3f5c; }
+.track-ingles { background: #3f668f; }
+.track-site { background: #6b5a2f; }
+.track-p3 { background: #5a3f6b; }
+
+.source {
+  font-size: 0.75em;
+  color: var(--muted);
+  font-family: Consolas, monospace;
+}
+
+.subtasks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+
+.check input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+
+.note {
+  color: var(--muted);
+}
+
+.overview {
+  font-style: italic;
+}
+
+table.grid {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+table.grid th {
+  text-align: left;
+  padding: 6px 8px;
+  width: 52px;
+  vertical-align: top;
+  color: var(--accent);
+}
+
+table.grid td {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--edge);
+}
+
+.slot {
+  display: inline-block;
+  background: var(--bg-2);
+  border: 2px solid var(--edge);
+  padding: 1px 6px;
+  margin: 2px 4px 2px 0;
+  font-size: 0.85em;
+}
+
+.slot.optional {
+  border-style: dashed;
+}
+
+.slot-free {
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.actions.sticky {
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  padding: 10px 0 2px;
+  border-top: 2px solid var(--edge);
+}
+
+.banner {
+  background: var(--bg-2);
+  border-left: var(--px) solid var(--accent);
+  padding: 8px 12px;
+}
+
+.day-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+
+.daily-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.daily {
+  background: var(--bg-2);
+  border: 2px solid var(--edge);
+  padding: 8px 12px;
+  margin: 6px 0;
+}
+
+.daily.done strong {
+  text-decoration: line-through;
+  color: var(--ok);
+}
+
+.daily.optional {
+  border-style: dashed;
+}
+
+.daily.free {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.daily .time {
+  font-family: Consolas, monospace;
+  color: var(--accent);
+  min-width: 44px;
+}
+
+.linked {
+  margin: 4px 0 0 24px;
+  font-size: 0.9em;
 }
