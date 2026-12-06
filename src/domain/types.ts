@@ -91,6 +91,10 @@ export interface PlanNote {
   key: string;
   trackKey: TrackKey;
   title?: string;
+  /** Grupo de onde veio (ex.: 'P3 sem virar obrigação'). */
+  group?: string;
+  /** Semana à qual a observação pertence, quando veio do detalhamento semanal. */
+  week?: number;
   text: string;
   source: SourceRef;
 }
