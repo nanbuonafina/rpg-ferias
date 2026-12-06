@@ -1,0 +1,77 @@
+/* Tokens do design system. Dois temas: "noite" (padrão) e "pergaminho" (claro). */
+:root,
+[data-theme='noite'] {
+  --bg: #17152a;
+  --bg-dot: #1d1a35;
+  --panel: #262343;
+  --panel-hi: #36325c;
+  --panel-lo: #1b1932;
+  --inset: #1f1c38;
+  --edge: #0b0a16;
+  --ink: #f3ead4;
+  --muted: #a7a1c2;
+  --accent: #f2b544;
+  --accent-ink: #2a1c04;
+  --accent-lo: #b9822a;
+  --ok: #74d07f;
+  --warn: #f39a5b;
+  --danger: #e2596a;
+  --sky: #6fb4e8;
+  --wood: #a8683a;
+  --xp: #8fb4ff;
+  --xp-lo: #4d6fc4;
+  --parchment: #efe2bf;
+  --parchment-lo: #d9c799;
+  --parchment-ink: #3a2817;
+  --px-outline: #0b0a16;
+  --px-light: #f3ead4;
+  --px-mid: #8b85a8;
+  color-scheme: dark;
+}
+
+[data-theme='pergaminho'] {
+  --bg: #d6c398;
+  --bg-dot: #cdb98b;
+  --panel: #f1e6c8;
+  --panel-hi: #fff7de;
+  --panel-lo: #d9c697;
+  --inset: #e7d9b4;
+  --edge: #3a2817;
+  --ink: #3a2817;
+  --muted: #7a6648;
+  --accent: #c27c18;
+  --accent-ink: #fff7de;
+  --accent-lo: #8c5810;
+  --ok: #3f8f3f;
+  --warn: #c0601e;
+  --danger: #b23a3a;
+  --sky: #3d78a8;
+  --wood: #8a5a2b;
+  --xp: #4f7fd6;
+  --xp-lo: #2d5099;
+  --parchment: #fff7de;
+  --parchment-lo: #ecdcb0;
+  --parchment-ink: #3a2817;
+  --px-outline: #3a2817;
+  --px-light: #fff7de;
+  --px-mid: #a89068;
+  color-scheme: light;
+}
+
+:root {
+  --px: 4px;
+  --font-pixel: 'Silkscreen', 'Consolas', monospace;
+  --font-body: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Consolas', 'Cascadia Mono', monospace;
+  --radius: 0;
+  --notch: polygon(
+    var(--px) 0,
+    calc(100% - var(--px)) 0,
+    100% var(--px),
+    100% calc(100% - var(--px)),
+    calc(100% - var(--px)) 100%,
+    var(--px) 100%,
+    0 calc(100% - var(--px)),
+    0 var(--px)
+  );
+}
