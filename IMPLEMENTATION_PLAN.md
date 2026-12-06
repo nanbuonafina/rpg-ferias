@@ -266,7 +266,7 @@ tests/fixtures/                # cópia dos seus 3 .md para os testes
 
 | Risco | Mitigação |
 |---|---|
-| R2 `file://` no Edge (IndexedDB, `showDirectoryPicker`) | Testar no começo da Fase 3. Se falhar, usar `iniciar.bat` (servidor em PowerShell, sem instalar nada). |
+| R2 `file://` no Edge (IndexedDB, `showDirectoryPicker`) | **Resolvido na Fase 3.** Teste no Edge headless abrindo `dist/index.html` via `file://`: contexto seguro, `showDirectoryPicker` disponível e IndexedDB gravando. O plano B (`iniciar.bat`) não é necessário. |
 | Dados apagados ao limpar o navegador | Backup JSON com 1 clique + lembrete na revisão de domingo. |
 | Mudança na estrutura dos `.md` | Reconhecedores tolerantes + prévia com diff + órfãs nunca apagadas + avisos de rótulos desconhecidos. |
 | Mudança de fuso ou horário de verão nas datas | Datas sempre como `YYYY-MM-DD` local; aritmética por dia civil, nunca por milissegundos. |
