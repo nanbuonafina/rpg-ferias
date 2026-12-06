@@ -229,6 +229,15 @@
   margin-top: 12px;
 }
 
+.dated-panel {
+  margin-bottom: 18px;
+}
+
+.day-notes {
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
+
 .tips ul {
   margin: 6px 0 0;
   padding-left: 18px;

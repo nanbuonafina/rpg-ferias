@@ -215,6 +215,8 @@
 .track-pos { background: #4a6a3a; }
 .track-revisao, .track-buffer { background: #555070; }
 .track-outros { background: #555070; }
+.track-prova { background: #9a3b2e; }
+.track-nota { background: #555070; }
 
 .status {
   font-family: var(--font-pixel);
@@ -389,6 +391,29 @@
 
 .quest-body p {
   margin: 4px 0;
+}
+
+/* Campos rotulados de um roteiro (Teoria, Provas…): mantêm as quebras de linha do original. */
+.quest-field {
+  margin: 4px 0;
+}
+
+.field-text {
+  white-space: pre-wrap;
+}
+
+/* Gabarito: fechado por padrão, com aparência de selo. */
+details.answer-key {
+  border: 2px dashed var(--warn);
+  padding: 4px 8px;
+  margin: 6px 0;
+}
+
+details.answer-key > summary {
+  color: var(--warn);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .field-label {

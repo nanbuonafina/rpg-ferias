@@ -61,6 +61,8 @@ export const TRACK_ICON: Record<string, IconName> = {
   buffer: 'hourglass',
   carnaval: 'star',
   livre: 'moon',
+  prova: 'book',
+  nota: 'scroll',
   outros: 'scroll',
 };
 

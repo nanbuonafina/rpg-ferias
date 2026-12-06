@@ -4,7 +4,8 @@ Aplicação local-first que transforma o planejamento de férias escrito em Mark
 estética de RPG. Roda inteiramente no navegador, sem servidor, sem internet e sem contas.
 
 > Em desenvolvimento. Concluídas: **3 — Fundação** e **4 — Interface** (design system pixel art, Dashboard, Daily
-> Quests, Quest Log, Campaigns, World Map, Character, Settings básicas). Próxima: **5 — Integração** (notas,
+> Quests, Quest Log, Campaigns, World Map, Character, Settings básicas), mais o **Prólogo** e a **preparação para a
+> prova de AOC** (roteiro por dia com gabarito lacrado). Próxima: **5 — Integração** (notas,
 > dificuldades, próximo passo, extras, histórico, backup e exportação).
 > Documentos: [DISCOVERY.md](DISCOVERY.md) (análise) · [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) (plano técnico).
 
@@ -40,10 +41,10 @@ npm run build
 | Tela | Para quê |
 |---|---|
 | Dashboard | Nível e XP, progresso das férias com ritmo, contadores, resumo de hoje, metas da semana, próximos eventos |
-| Daily Quests | Sessões do dia (grade × metas da semana), check de cada sessão, metas ligadas, regras do plano do dia |
+| Daily Quests | Roteiro do dia (ex.: Dia 1 da prova), sessões do dia (grade × metas da semana), metas ligadas, avisos e regras do dia |
 | Quest Log | Todas as missões com filtros; detalhes, subtarefas, texto original e conclusão com medalha Ouro/Prata |
-| Campaigns | Objetivos maiores com progresso, próxima etapa, histórico e linha do tempo |
-| World Map | Semanas como regiões (Prólogo → Semana 1…6), estado de exploração e detalhes da região |
+| Campaigns | Objetivos maiores (incluindo as provas) com progresso, próxima etapa, histórico, linha do tempo e material de apoio |
+| World Map | Regiões em ordem de data (Preparação AOC → Prólogo 1…3 → Semana 1…6), estado de exploração e detalhes |
 | Character | Nível, atributos por trilha, sequências e conquistas |
 | Settings | Nome, tema (Noite/Pergaminho), animações, datas das férias, Carnaval, reimportação |
 
@@ -56,3 +57,17 @@ npm run build
 Os arquivos `.md` são **apenas lidos**. O progresso fica salvo no navegador (IndexedDB). Para atualizar depois de editar
 no Obsidian, use **Reimportar planejamento**: o progresso é preservado, e missões removidas que tinham progresso viram
 órfãs (nunca são apagadas).
+
+### O que o importador reconhece
+
+| No Markdown | Vira |
+|---|---|
+| `### Semana N (DD–DD/MM)` com bullets `**Trilha:** meta` | Semana com uma missão por trilha (Entregável e `[Prata: …]` extraídos) |
+| `### Prólogo N (DD–DD/MM)` | Semana do Prólogo, antes da Semana 1 (chaves `wq:p1:…`) |
+| Bullet `**Festas:**`, `**Feriado:**`, `**Obs:**`, `**Carnaval:**` | Observação da semana, não missão |
+| Tabela com linhas Seg…Dom | Grade semanal (missões diárias a partir do início das férias) |
+| `### Dia N — Ddd DD/MM · Tema` (2 ou mais) | Roteiro por dia: cada dia é uma missão datada com Meta, Entrega, "Dia concluído quando", Teoria/Provas e subtarefas (provas em negrito e inéditas) |
+| `### Dia da prova — Ddd DD/MM` | Evento de prova: o dia vira descanso (sessões da grade = bônus) e os bullets viram avisos do dia |
+| Seção com "Gabarito" no título | Trechos de conferência ligados aos dias pelas provas citadas (AP2, AP Extra, 2VA…), fechados até você abrir |
+| Texto corrido com links `[[…]]` | Plano geral (o documento que mais aponta para os outros) |
+| `- [ ] tarefa` em qualquer documento | Tarefa avulsa |

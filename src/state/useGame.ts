@@ -1,7 +1,7 @@
 // Dados derivados do jogo (progresso, XP, nível…), recalculados só quando o estado muda.
 import { useMemo } from 'react';
 import { today as todayISO } from '../domain/calendar';
-import { dailyQuestsFor, regions, vacationRange } from '../domain/daily';
+import { dailyQuestsFor, datedQuestsFor, planRange, regions, vacationRange } from '../domain/daily';
 import { allQuestViews, dayProgress, pace, summarize, type Ctx, type QuestView } from '../domain/progress';
 import { achievements, activeDays, attributes, computeXp, levelFor, streaks } from '../domain/xp';
 import { useApp } from './AppState';
@@ -24,7 +24,12 @@ export function useGame() {
     return {
       ctx,
       today,
+      /** Férias: onde vale a grade diária. */
       range,
+      /** Plano inteiro: inclui roteiros antes das férias (ex.: preparação para a prova). */
+      planRange: planRange(plan, settings),
+      /** Missões datadas de hoje (roteiro por dia). */
+      todayDated: datedQuestsFor(plan, today).map((q) => byKey.get(q.key)!).filter(Boolean),
       views,
       byKey,
       xp,
