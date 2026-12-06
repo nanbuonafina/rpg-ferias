@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react';
 import { toISO } from '../domain/calendar';
 import { DEFAULT_SETTINGS } from '../domain/config';
-import type { AppEvent, ExtraQuest, Plan, Progress, Settings } from '../domain/types';
+import type { AppEvent, ExtraQuest, Medal, Plan, Progress, Settings } from '../domain/types';
 import { openDb } from '../db/idb';
 import { Repo, type PersistedState } from '../db/repo';
 import { applySubtasks, mergePlan } from '../import/merge';
@@ -57,7 +57,12 @@ interface Ctx {
   importPlan(opts: ImportOptions): Promise<void>;
   saveSettings(patch: Partial<Settings>): Promise<void>;
   setDone(key: string, done: boolean): Promise<void>;
+  /** Conclui uma missão semanal com medalha, ou desfaz a conclusão (medal = null). */
+  completeQuest(key: string, medal: Medal | null): Promise<void>;
+  toggleSubtask(questKey: string, subtaskId: string): Promise<void>;
 }
+
+const emptyProgress = (key: string, now: string): Progress => ({ key, status: 'not_started', subtasks: [], notes: [], updatedAt: now });
 
 const AppContext = createContext<Ctx | undefined>(undefined);
 
@@ -137,9 +142,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await logEvent({ type: done ? 'complete' : 'uncomplete', key });
   }, [logEvent]);
 
+  const saveProgress = useCallback(async (next: Progress) => {
+    await requireRepo().saveProgress(next);
+    dispatch({ type: 'progress', items: [next] });
+  }, []);
+
+  const completeQuest = useCallback(async (key: string, medal: Medal | null) => {
+    const now = new Date().toISOString();
+    const current = stateRef.current.progress[key] ?? emptyProgress(key, now);
+    const next: Progress = medal
+      ? { ...current, status: 'done', medal, completedAt: now, statusManual: false, updatedAt: now }
+      : { ...current, status: 'in_progress', medal: undefined, completedAt: undefined, statusManual: false, updatedAt: now };
+    await saveProgress(next);
+    await logEvent({ type: medal ? 'complete' : 'uncomplete', key, data: medal ? { medal } : undefined });
+  }, [saveProgress, logEvent]);
+
+  const toggleSubtask = useCallback(async (questKey: string, subtaskId: string) => {
+    const now = new Date().toISOString();
+    const current = stateRef.current.progress[questKey];
+    const sub = current?.subtasks.find((s) => s.id === subtaskId);
+    if (!current || !sub) return;
+    const done = !sub.done;
+    await saveProgress({
+      ...current,
+      subtasks: current.subtasks.map((s) => (s.id === subtaskId ? { ...s, done } : s)),
+      updatedAt: now,
+    });
+    await logEvent({ type: done ? 'subtask_done' : 'subtask_undone', key: questKey, data: { subtaskId, text: sub.text } });
+  }, [saveProgress, logEvent]);
+
   const value = useMemo<Ctx>(
-    () => ({ state, repo: repoRef.current, importPlan, saveSettings, setDone }),
-    [state, importPlan, saveSettings, setDone],
+    () => ({ state, repo: repoRef.current, importPlan, saveSettings, setDone, completeQuest, toggleSubtask }),
+    [state, importPlan, saveSettings, setDone, completeQuest, toggleSubtask],
   );
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
