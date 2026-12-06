@@ -1,5 +1,5 @@
 // Tokenizer de Markdown baseado em linhas. Reconhece só o que os planejamentos usam:
-// títulos, listas (com checkbox e aninhamento), tabelas GFM e parágrafos. Cada bloco guarda a linha de origem.
+// títulos, listas (com checkbox e aninhamento), tabelas GFM, blocos de código e parágrafos. Cada bloco guarda a linha de origem.
 
 export interface ListItem {
   text: string;
@@ -17,11 +17,14 @@ export type Block =
   | { type: 'heading'; level: number; text: string; line: number }
   | { type: 'list'; items: ListItem[]; line: number }
   | { type: 'table'; header: string[]; rows: TableRow[]; line: number }
-  | { type: 'paragraph'; text: string; line: number };
+  | { type: 'paragraph'; text: string; line: number }
+  | { type: 'code'; lang: string; text: string; line: number };
 
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const LIST_ITEM = /^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$/;
 const CHECKBOX = /^\[( |x|X)\]\s+(.*)$/;
+const HR = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
+const FENCE =/^\s{0,3}(`{3,}|~{3,})\s*([\w-]*)/;
 const TABLE_SEP = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 
 export function splitTableRow(line: string): string[] {
@@ -53,8 +56,21 @@ export function tokenize(markdown: string): Block[] {
     const raw = lines[i] ?? '';
     const lineNo = i + 1;
 
-    if (raw.trim() === '') {
+    // Linha vazia ou separador horizontal ('---'): não carregam conteúdo.
+    if (raw.trim() === '' || HR.test(raw)) {
       i++;
+      continue;
+    }
+
+    // Bloco de código: o conteúdo é literal (um '#' lá dentro não é título).
+    const fence = FENCE.exec(raw);
+    if (fence) {
+      const marker = fence[1]!;
+      const body: string[] = [];
+      i++;
+      while (i < lines.length && !(lines[i] ?? '').trim().startsWith(marker)) body.push(lines[i++]!);
+      i++; // fecha (ou fim do arquivo)
+      blocks.push({ type: 'code', lang: fence[2] ?? '', text: body.join('\n'), line: lineNo });
       continue;
     }
 
@@ -109,7 +125,7 @@ export function tokenize(markdown: string): Block[] {
     const parts: string[] = [];
     while (i < lines.length) {
       const l = lines[i] ?? '';
-      if (l.trim() === '' || HEADING.test(l) || LIST_ITEM.test(l)) break;
+      if (l.trim() === '' || HEADING.test(l) || LIST_ITEM.test(l) || FENCE.test(l) || HR.test(l)) break;
       if (l.trim().startsWith('|') && TABLE_SEP.test(lines[i + 1] ?? '')) break;
       parts.push(l.trim());
       i++;
